@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Python Port Scanner Web</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .resultat { margin-top: 20px; border: 1px solid #ccc; padding: 10px; }
+        .ouvert { color: green; font-weight: bold; }
+        .ferme { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Scanner de Ports Python 🐍</h1>
+    <form id="scan-form">
+        <label for="cible">Cible (IP ou Domaine) :</label>
+        <input type="text" id="cible" name="cible" required value="127.0.0.1"><br><br>
+
+        <label for="port_min">Port Min :</label>
+        <input type="number" id="port_min" name="port_min" value="1">
+        
+        <label for="port_max">Port Max :</label>
+        <input type="number" id="port_max" name="port_max" value="1024"><br><br>
+
+        <button type="submit">Lancer le Scan</button>
+    </form>
+
+    <div id="loading" style="display: none; color: blue;">Scanning en cours... (Cela peut prendre quelques secondes)</div>
+
+    <div id="resultats" class="resultat">
+        </div>
+
+    <script>
+        document.getElementById('scan-form').addEventListener('submit', function(e) {
+            e.preventDefault(); // Empêche l'envoi de formulaire traditionnel
+
+            const form = e.target;
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultats').innerHTML = '';
+
+            // Envoi de la requête AJAX au serveur Flask
+            fetch('/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById('loading').style.display = 'none';
+                
+                let html = `<h3>Résultats pour ${result.cible}</h3>`;
+
+                if (result.statut === 'erreur') {
+                    html += `<p style="color: red;">Erreur : ${result.message}</p>`;
+                } else if (result.nombre_ports > 0) {
+                    html += `<p>Ports ouverts trouvés : ${result.nombre_ports}</p>`;
+                    html += '<ul>';
+                    result.ports_ouverts.forEach(p => {
+                        html += `<li class="ouvert">Port ${p.port} - Service : ${p.service}</li>`;
+                    });
+                    html += '</ul>';
+                } else {
+                    html += `<p>Aucun port ouvert trouvé dans la plage spécifiée.</p>`;
+                }
+
+                document.getElementById('resultats').innerHTML = html;
+            })
+            .catch(error => {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('resultats').innerHTML = '<p style="color: red;">Une erreur de connexion est survenue.</p>';
+                console.error('Erreur:', error);
+            });
+        });
+    </script>
+</body>
+</html>
